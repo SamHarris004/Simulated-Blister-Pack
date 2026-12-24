@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blister pack monitor demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1718);--ink:light-dark(#132324,#eaf2f1);--soft:light-dark(#4d6061,#a9bcbb);--line:light-dark(#cfd9d8,#2c4041);--teal:light-dark(#0b4a4e,#0a3639);--act:light-dark(#0b5a5f,#7fd0cd);--onact:light-dark(#fff,#062a2c);--zone:light-dark(#e3f0ee,#12282a);--red:light-dark(#b3261e,#ff9a8a);--gold:#ffd24a;--foil:light-dark(#dfe3e6,#8f9a9f);--tray:#3a4144}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+.band{padding:22px max(16px,calc(50vw - 560px))}
+h1,h2,p{margin:0}h2{font-size:21px;line-height:1.2}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 14px}
+button{cursor:pointer;font-weight:700}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 0 2px #132324}
+.main{background:var(--act);color:var(--onact);border-color:transparent}
+.small{font-size:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--teal);color:#fff}
+header .top{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05}
+#status{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px}
+#status b{color:var(--gold)}
+</style>
+<header class="band"><div class="top"><h1>Blister pack monitor</h1><span>Demo with simulated doses</span></div><div id="status" role="status"></div></header>
+
+<style>
+#demo{background:var(--gold);color:#241c00;padding-block:14px}
+#demo .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#demo p{flex:1 1 250px}
+#demo button{background:#241c00;color:#fff;border:0}
+</style>
+<section class="band" id="demo" aria-label="Demo controls"><div class="row"><p id="hint"></p>
+<button id="take">Take the pill</button><button id="open">Open, leave pill in</button><button id="skip">Skip 1 hour</button><button id="wifi">Turn Wi-Fi off</button></div></section>
+
+<style>
+#cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:start}
+.head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}
+#pack{background:var(--tray);padding:14px;border-radius:16px}
+#card{background:var(--foil);color:#172022;border-radius:6px;padding:12px 12px 14px 8px;display:grid;grid-template-columns:38px repeat(4,minmax(0,1fr));gap:8px 7px;align-items:center}
+#card span{font-size:14px;font-weight:700;text-align:center}
+.p{position:relative;aspect-ratio:30/21;min-height:44px;width:100%;padding:0;border-radius:9px;font-size:14px;line-height:1.1;border:1.5px solid #9ba5aa;background:#f3f5f6;color:#3d484c;overflow:hidden}
+.p.out{background:#20282b;color:#fff;border-color:#20282b}
+.p.open{background:#20282b;color:#fff;border-color:#20282b;padding-bottom:20px}
+.p.open::after{content:"";position:absolute;left:50%;bottom:7px;width:28px;height:12px;margin-left:-14px;border-radius:6px;background:linear-gradient(90deg,#fff 50%,#f0a03c 50%)}
+.p.missed{border:3px solid #b3261e;color:#b3261e;background:#fff}
+.p.due{background:var(--gold);color:#241c00;border-color:#8a6a00}
+.p.nodata{border-style:dashed}
+.p[aria-pressed=true]{outline:3px solid #0b5a5f;outline-offset:2px}
+.scan .p{animation:s .9s both;animation-delay:calc(var(--r)*.1s)}
+@keyframes s{40%{box-shadow:inset 0 0 0 40px #ff6a5a88}}
+#detail{margin-top:12px;min-height:3em}
+#side>section+section{margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}
+#next{background:var(--zone);border-radius:12px;padding:18px}
+#next .big{font-size:27px;line-height:1.15;font-weight:700;margin:2px 0 4px}
+#next button{margin-top:14px;width:100%}
+#times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+label{display:grid;gap:3px;font-size:14px;font-weight:700}label input,label select{font-size:16px;font-weight:400;width:100%;padding-inline:8px}
+#save{margin-top:12px;width:100%}
+@media(max-width:640px){#cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band" id="cols">
+<section aria-labelledby="ph"><div class="head"><h2 id="ph">This week’s pack</h2><button id="flip"></button></div>
+<div id="pack"><div id="card"></div></div><p id="detail" aria-live="polite"></p></section>
+<div id="side"><section id="next" aria-live="polite"></section>
+<section><h2>Reminder times</h2><form id="form"><div id="times"></div>
+<label for="grace">Alert a caregiver if the pill is still there after<select id="grace"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
+<button id="save">Save to the box</button></form><p class="small" id="saved" role="status" style="margin-top:8px"></p></section></div>
+</main>
+
+<style>
+#act{background:var(--zone)}
+#log{list-style:none;margin:0;padding:0}
+#log li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 16px;padding:11px 0;border-top:1px solid var(--line)}
+#log time{font-weight:700}#log .alert b{color:var(--red)}
+.pick{display:flex;gap:8px;align-items:center;min-height:44px;font-size:16px;font-weight:400}.pick input{width:20px;min-height:20px;accent-color:var(--act)}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding-block:10px}
+pre{overflow-x:auto;background:var(--zone);padding:14px;border-radius:8px;font-size:14px;line-height:1.45}
+</style>
+<section class="band" id="act"><div class="head"><h2>Recent activity</h2><label class="pick" for="only"><input type="checkbox" id="only">Doses only</label></div><ol id="log"></ol>
+<p class="small" style="margin-top:12px">“Possibly removed” means the box saw the pocket become empty. It doesn’t show that the medication was taken.</p></section>
+<section class="band"><details><summary>What the box and website send each other</summary>
+<p>The box sends one message for each change. The website’s reply carries the settings back, so the box never needs its own web address.</p><pre id="msg"></pre>
+<p class="small">The device ID stands in for a name, so no personal details are sent.</p></details>
+<button id="reset" style="margin-top:14px">Load a new pack</button></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],N=['Morning','Noon','Evening','Bedtime'],END=7*1440-1;
+const clock=m=>{const h=Math.floor(m%1440/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')},ap=m=>clock(m)+(m%1440<720?' am':' pm'),day=m=>Math.floor(m/1440);
+const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const name=i=>DL[Math.floor(i/4)]+' '+N[i%4].toLowerCase(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+let S,lid=false,scan=false,busy=false,ringMsg='';
+function fresh(mid){
+  const s={t:mid?4*1440+740:480-20,box:Array.from({length:28},()=>({s:'sealed',at:0})),page:null,times:[480,720,1020,1260],want:null,draft:null,grace:60,wifi:true,seen:0,queue:[],log:[],ring:0,sel:mid?17:0,front:true,n:1,last:null,saved:'Stored on the box, so reminders work without Wi-Fi.'};
+  s.seen=s.t;
+  if(mid){
+    const off=[6,9,2,12,4,11,-3,8,2,15,6,null,9,3,21,5,7];
+    off.forEach((o,i)=>{const p=Math.floor(i/4)*1440+s.times[i%4];
+      if(o===null){s.log.unshift({k:'alert',t:p+60,h:'Possibly missed',x:name(i)+'. Caregiver alert sent.'});return}
+      const st=i===14?'open':'out',e={id:s.n++,i,s:st,t:p+o};s.box[i]={s:st,at:e.t};s.last=e;s.log.unshift(doseLog(e));
+      if(st==='open')s.log.unshift({k:'alert',t:p+60,h:'Pill still in pocket',x:name(i)+'. Caregiver alert sent.'})});
+    s.ring=s.t; s.log.unshift({k:'info',t:4*1440+720,h:'Reminder sounded',x:'Thursday noon. Buzzer and light on.'});
+  }else s.log.unshift({k:'info',t:s.t,h:'New pack loaded',x:'All 28 pockets read as sealed.'});
+  s.log.sort((a,b)=>b.t-a.t);
+  s.page=s.box.map(o=>({...o}));return s}
+function doseLog(e){return{k:'dose',t:e.t,h:e.s==='out'?'Possibly removed':'Opened, pill still in',x:name(e.i)}}
+const due=i=>Math.floor(i/4)*1440+S.times[i%4];
+function look(i){
+  const p=S.page[i],u=due(i);
+  if(p.s!=='sealed')return p.s;
+  if(!S.wifi&&u+S.grace>S.seen&&u<=S.t)return'nodata';
+  if(S.t>=u+S.grace)return'missed';
+  return S.t>=u?'due':'sealed'}
+const word={sealed:'',due:'Due now',missed:'Missed',nodata:'No data'};
+const nextUp=()=>{for(let i=0;i<28;i++)if(look(i)==='due')return i;for(let i=0;i<28;i++)if(look(i)==='sealed'&&due(i)>S.t)return i;return -1};
+function tell(i){
+  const p=S.page[i],k=look(i),u=due(i),box=Math.floor(i/4)*4+(4-i%4);
+  const m={sealed:'Sealed. Planned for '+ap(u)+'.',due:'Sealed. It was due at '+ap(u)+'.',missed:'Still sealed. It was due at '+ap(u)+'.',nodata:'The box is offline, so this may be out of date.',open:'Opened at '+ap(p.at)+' on '+DL[day(p.at)]+', but the pill is still there.',out:'Possibly removed at '+ap(p.at)+' on '+DL[day(p.at)]+(p.at<u-120?', earlier than planned.':p.at>u+S.grace?', later than planned.':'.')};
+  return'<b>'+name(i)+'</b> (box pocket '+box+'). '+m[k]}
+function draw(){
+  $('status').innerHTML=`<span><b>${D[day(S.t)]} ${ap(S.t)}</b></span><span>${S.wifi?'Box online':'Box offline since '+ap(S.seen)}</span><span>Lid ${!S.wifi?'unknown':lid?'open':scan?'closed, scanning':'closed'}</span><span>${S.ring&&S.wifi?'Reminder sounding':'Reminder quiet'}</span>`;
+  $('hint').innerHTML=`<b>Try it.</b> ${busy?(lid?'The lid is open, so the box waits.':'Lid closed. The box scans once.'):'Pick a pocket, then act as the user. Chosen: '+name(S.sel)+'.'}`;
+  const b=S.box[S.sel].s;$('take').disabled=busy||b==='out';$('open').disabled=busy||b!=='sealed';$('skip').disabled=busy||S.t>=END;$('wifi').disabled=busy;$('reset').disabled=busy;
+  $('wifi').textContent=S.wifi?'Turn Wi-Fi off':'Turn Wi-Fi on';
+  $('flip').textContent=S.front?'Show as seen in the box':'Show front of pack';
+  const o=S.front?[0,1,2,3]:[3,2,1,0],f=document.activeElement?.dataset?.i;
+  $('card').innerHTML='<span></span>'+o.map(s=>`<span>${N[s]}</span>`).join('')+D.map((d,r)=>`<span>${d}</span>`+o.map(s=>{const i=r*4+s,k=look(i),p=S.page[i],x=k==='out'?clock(p.at):k==='open'?'Pill in':word[k];
+    return`<button class="p ${k}" style="--r:${r}" data-i="${i}" aria-pressed="${i===S.sel}" aria-label="${name(i)}: ${k==='out'?'possibly removed '+ap(p.at):k==='open'?'opened, pill still in':word[k]||'sealed'}">${x}</button>`}).join('')).join('');
+  if(f!==undefined)$('card').querySelector(`[data-i="${f}"]`)?.focus();
+  $('pack').className=scan&&S.wifi?'scan':'';$('detail').innerHTML=tell(S.sel);
+  const n=nextUp(),k=n<0?'':look(n);
+  $('next').innerHTML=`<p>${k==='due'?'Due now':'Next dose'}</p><p class="big">${n<0?'No doses left':name(n)}</p><p>${n<0?'Load a new pack to carry on.':(k==='due'?'Was due at ':'Planned for ')+ap(due(n))}</p><button class="main" id="ring" ${!S.wifi||S.ring||busy?'disabled':''}>${S.ring&&S.wifi?'Reminder is sounding':'Sound the reminder now'}</button><p class="small" style="margin-top:8px">${S.wifi?ringMsg||'Sounds the buzzer and flashes the light. Opening the lid stops it.':'The box is offline. It still sounds its own scheduled reminders.'}</p>`;
+  const v=S.draft||(S.want||S.times).map(hhmm);
+  if(!$('times').contains(document.activeElement))$('times').innerHTML=N.map((x,i)=>`<label for="t${i}">${x}<input type="time" id="t${i}" required value="${v[i]}"></label>`).join('');
+  $('grace').value=S.grace;$('saved').textContent=S.saved;
+  const L=S.log.filter(e=>!$('only').checked||e.k==='dose').slice(0,10);
+  $('log').innerHTML=L.map(e=>`<li class="${e.k}"><time>${D[day(e.t)]} ${ap(e.t)}</time><span><b>${e.h}</b><br>${e.x}</span></li>`).join('')||'<li>No doses yet.</li>';
+  const e=S.last;$('msg').textContent=e?`Box sends:   POST /api/events
+${JSON.stringify({event_id:e.id,device_id:'box-01',pocket:Math.floor(e.i/4)*4+(4-e.i%4),state:e.s==='out'?'possibly_removed':'opened_pill_present',detected_at:`2026-12-${20+day(e.t)}T${hhmm(e.t%1440)}`},null,2)}
+
+Website replies:
+${JSON.stringify({received:e.id,reminder_times:(S.want||S.times).map(hhmm),sound_now:false},null,2)}`:'No changes sent yet.'}
+const add=(k,h,x,t=S.t)=>{S.log.unshift({k,h,x,t});S.log.sort((a,b)=>b.t-a.t)};
+function deliver(e){S.page[e.i]={s:e.s,at:e.t};S.last=e;S.log.unshift(doseLog(e));S.log.sort((a,b)=>b.t-a.t)}
+function pass(min){
+  for(let j=0;j<min&&S.t<END;j++){S.t++;
+    if(S.ring&&S.t-S.ring>10)S.ring=0;
+    for(let i=0;i<28;i++){const u=due(i);
+      if(S.t===u&&S.box[i].s!=='out'){S.ring=S.t;if(S.wifi)add('info','Reminder sounded',name(i)+'. Buzzer and light on.')}
+      if(S.t===u+S.grace&&S.wifi&&S.page[i].s!=='out')add('alert',S.page[i].s==='open'?'Pill still in pocket':'Possibly missed',name(i)+'. Caregiver alert sent.')}}
+  if(S.wifi)S.seen=S.t}
+async function act(st){
+  if(busy)return;busy=true;const i=S.sel;lid=true;S.ring=0;ringMsg='';draw();await wait(1100);
+  pass(1);S.ring=0;lid=false;scan=true;draw();await wait(1700);
+  scan=false;S.box[i]={s:st,at:S.t};const e={id:S.n++,i,s:st,t:S.t};
+  if(S.wifi)deliver(e);else S.queue.push(e);
+  busy=false;draw()}
+$('take').onclick=()=>act('out');$('open').onclick=()=>act('open');
+$('skip').onclick=()=>{ringMsg='';pass(60);const n=nextUp();if(n>=0&&look(n)==='due')S.sel=n;draw()};
+function checkIn(){if(S.want&&S.wifi){S.times=S.want;S.want=null;S.saved='Saved on the box at '+ap(S.t)+'.';draw()}}
+$('wifi').onclick=()=>{
+  if(S.wifi){S.wifi=false;S.seen=S.t}
+  else{S.wifi=true;const q=S.queue;S.queue=[];q.forEach(deliver);add('info','Box back online',q.length?q.length+(q.length>1?' stored doses':' stored dose')+' sent, with original times.':'Nothing was waiting to be sent.');S.seen=S.t;checkIn();
+    for(let i=0;i<28;i++)if(look(i)==='missed'&&!S.log.some(l=>l.k==='alert'&&l.x.startsWith(name(i)+'.')))add('alert','Possibly missed',name(i)+'. Caregiver alert sent after reconnecting.')}
+  draw()};
+$('card').onclick=e=>{const b=e.target.closest('.p');if(b&&!busy){S.sel=+b.dataset.i;draw()}};
+$('flip').onclick=()=>{S.front=!S.front;draw()};
+$('next').onclick=async e=>{if(e.target.id!=='ring')return;ringMsg='Sent. The box picks it up at its next check-in.';draw();$('ring').disabled=true;await wait(1200);if(busy||!S.wifi){ringMsg='';return}S.ring=S.t;ringMsg='Sounding on the box. Opening the lid stops it.';add('info','Reminder sounded','Sent from this page.');draw()};
+$('times').oninput=()=>{S.draft=[0,1,2,3].map(i=>$('t'+i).value)};
+$('form').onsubmit=async e=>{e.preventDefault();const m=[0,1,2,3].map(i=>{const[a,b]=$('t'+i).value.split(':');return a*60+ +b});
+  if(m.some((x,i)=>i&&x<=m[i-1])){S.saved='Each time needs to be later than the one before it.';draw();return}
+  S.want=m;S.draft=null;S.grace=+$('grace').value;S.saved='Waiting for the box to check in. Until then it uses its old times.';draw();await wait(1200);checkIn()};
+$('only').onchange=draw;
+$('reset').onclick=()=>{const k=S;S=fresh(false);S.times=k.times;S.grace=k.grace;S.front=k.front;ringMsg='';draw();scrollTo({top:0})};
+const start=d=>{S=d&&d.box?d:fresh(true);draw()};
+
+start();
+}
+</script></body></html>
